@@ -1,26 +1,45 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const mysql = require('mysql2/promise');
 const dotenv = require('dotenv');
 
 let mainWindow;
 let projectRoot = '';
 let appMode = 'live'; // 'live' or 'offline'
+const workspaceConfigPath = path.join(os.homedir(), '.artiframe_workspace');
 
 // Parse arguments
 process.argv.forEach(arg => {
     if (arg.startsWith('--mode=')) {
         appMode = arg.split('=')[1];
-    } else if (arg !== '.' && arg !== '..' && !arg.includes('node_modules') && !arg.includes('electron') && !arg.endsWith('.js') && !arg.startsWith('--')) {
-        // Assume the last non-flag, non-executable argument is the project root
-        projectRoot = arg;
+    } else if (arg.startsWith('--project=')) {
+        projectRoot = arg.split('=')[1];
     }
 });
+
+if (!projectRoot) {
+    const cleanArgs = process.argv.filter(arg => {
+        if (!arg || arg.startsWith('--')) return false;
+        if (arg === '.' || arg === '..') return false;
+        if (arg.includes('electron')) return false;
+        if (arg.endsWith('.js')) return false;
+        try {
+            if (path.resolve(arg) === path.resolve(__dirname)) return false;
+        } catch (e) {}
+        return true;
+    });
+    if (cleanArgs.length > 0) {
+        projectRoot = cleanArgs[cleanArgs.length - 1];
+    }
+}
 if (!projectRoot) projectRoot = process.cwd();
 
-// DEBUG LOGGING
-fs.writeFileSync(path.join(__dirname, 'debug.log'), JSON.stringify(process.argv) + '\nappMode:' + appMode + '\nprojectRoot:' + projectRoot);
+// DEBUG LOGGING (safe location)
+try {
+    fs.writeFileSync(path.join(os.tmpdir(), 'artiframe-db-debug.log'), JSON.stringify(process.argv) + '\nappMode:' + appMode + '\nprojectRoot:' + projectRoot);
+} catch (e) {}
 
 
 const envPath = path.join(projectRoot, '.env');

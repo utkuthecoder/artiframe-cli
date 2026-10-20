@@ -79,7 +79,7 @@ class UpgradeCommand
 
         // ── KURAL 4: SERVICE STUB EZİLMESİ ──────────────────────────────
         $servicesDir = $targetDir . '/src/Service';
-        $stubsServicesDir = \ARTIFRAME_CLI_ROOT . '/stubs/services';
+        $stubsServicesDir = \ARTIFRAME_CLI_ROOT . '/stubs/service';
 
         if (is_dir($servicesDir) && is_dir($stubsServicesDir)) {
             $iterator = new \DirectoryIterator($servicesDir);

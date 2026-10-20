@@ -104,7 +104,7 @@ namespace Bin {
         public static function setRememberMeCookie(string $kullaniciIdHex): void
         {
             $expires = time() + (14 * 24 * 60 * 60); // 14 gün
-            $secret = $_ENV['DB_PASSWORD'] ?? 'SinavOrtagim2026';
+            $secret = $_ENV['AUTH_SECRET'] ?? $_ENV['APP_KEY'] ?? hash('sha256', $_ENV['DB_PASSWORD'] ?? 'ArtiFrameDefaultKey');
             $data = $kullaniciIdHex . '|' . $expires;
             $hash = hash_hmac('sha256', $data, $secret);
             $cookieValue = base64_encode($data . '|' . $hash);
@@ -137,7 +137,7 @@ namespace Bin {
                 return null;
             }
             
-            $secret = $_ENV['DB_PASSWORD'] ?? 'SinavOrtagim2026';
+            $secret = $_ENV['AUTH_SECRET'] ?? $_ENV['APP_KEY'] ?? hash('sha256', $_ENV['DB_PASSWORD'] ?? 'ArtiFrameDefaultKey');
             $data = $kullaniciIdHex . '|' . $expires;
             $expectedHash = hash_hmac('sha256', $data, $secret);
             

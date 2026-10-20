@@ -3,14 +3,12 @@
   "version": "1.0.0",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron --no-sandbox ."
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
     "dotenv": "^16.3.1",
-    "mysql2": "^3.6.1"
-  },
-  "devDependencies": {
+    "mysql2": "^3.6.1",
     "electron": "^26.2.2"
   }
 }

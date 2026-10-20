@@ -9,9 +9,45 @@ let phpProcess;
 let internalLogServer;
 let loggerPort = 0;
 
-const args = process.argv.slice(2);
-let projectRoot = args[0] || process.cwd();
-let serverPort = parseInt(args[1]) || 9002;
+let projectRoot = '';
+let serverPort = 9002;
+
+// Parse named flags first
+process.argv.forEach(arg => {
+    if (arg.startsWith('--port=')) {
+        const p = parseInt(arg.split('=')[1]);
+        if (p > 0 && p < 65536) serverPort = p;
+    } else if (arg.startsWith('--project=')) {
+        projectRoot = arg.split('=')[1];
+    }
+});
+
+// Robust fallback for positional arguments (skipping electron flags, binary, and studio path)
+if (!projectRoot || serverPort === 9002) {
+    const cleanArgs = process.argv.filter(arg => {
+        if (!arg) return false;
+        if (arg.startsWith('--')) return false;
+        if (arg === '.' || arg === '..') return false;
+        if (arg.includes('electron')) return false;
+        try {
+            if (path.resolve(arg) === path.resolve(__dirname)) return false;
+        } catch (e) {}
+        return true;
+    });
+
+    cleanArgs.forEach(arg => {
+        if (/^\d+$/.test(arg)) {
+            const p = parseInt(arg);
+            if (p > 0 && p < 65536) serverPort = p;
+        } else if (!projectRoot) {
+            projectRoot = arg;
+        }
+    });
+}
+
+if (!projectRoot) {
+    projectRoot = process.cwd();
+}
 
 function getLocalIp() {
     const interfaces = os.networkInterfaces();
@@ -57,11 +93,13 @@ function startLogServer() {
 function startPhpServer() {
     if (phpProcess) {
         phpProcess.kill();
+        phpProcess = null;
     }
     
     const routerPath = path.join(__dirname, 'router.php');
+    const publicDir = path.join(projectRoot, 'public');
     
-    phpProcess = spawn('php', ['-S', `0.0.0.0:${serverPort}`, '-t', path.join(projectRoot, 'public'), routerPath], {
+    phpProcess = spawn('php', ['-S', `0.0.0.0:${serverPort}`, '-t', publicDir, routerPath], {
         cwd: projectRoot,
         env: {
             ...process.env,
@@ -71,7 +109,44 @@ function startPhpServer() {
     });
 
     phpProcess.stdout.on('data', (data) => console.log(`PHP: ${data}`));
-    phpProcess.stderr.on('data', (data) => console.log(`PHP ERR: ${data}`));
+    phpProcess.stderr.on('data', (data) => {
+        const str = data.toString();
+        console.log(`PHP ERR: ${str}`);
+        if (str.includes('Failed to listen') || str.includes('Address already in use')) {
+            if (mainWindow) {
+                mainWindow.webContents.send('server-status', { 
+                    running: false, 
+                    port: serverPort, 
+                    ip: getLocalIp(),
+                    error: `Port ${serverPort} kullanımda veya açılamadı.`
+                });
+            }
+        }
+    });
+
+    phpProcess.on('error', (err) => {
+        console.error('PHP Process Error:', err);
+        if (mainWindow) {
+            mainWindow.webContents.send('server-status', { 
+                running: false, 
+                port: serverPort, 
+                ip: getLocalIp(),
+                error: err.message
+            });
+        }
+    });
+
+    phpProcess.on('close', (code) => {
+        console.log(`PHP process exited with code ${code}`);
+        if (code !== 0 && mainWindow) {
+            mainWindow.webContents.send('server-status', { 
+                running: false, 
+                port: serverPort, 
+                ip: getLocalIp(),
+                error: `PHP sunucusu kapandı (kod: ${code})`
+            });
+        }
+    });
     
     if (mainWindow) {
         mainWindow.webContents.send('server-status', { 
@@ -99,7 +174,7 @@ async function createWindow() {
         title: 'ArtiFrame Server Studio'
     });
 
-    mainWindow.loadFile('index.html');
+    mainWindow.loadFile(path.join(__dirname, 'index.html'));
     
     mainWindow.webContents.on('did-finish-load', () => {
         startPhpServer();

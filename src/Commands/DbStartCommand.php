@@ -33,12 +33,22 @@ class DbStartCommand
         echo "🚀 ArtiFrame DB Studio baslatiliyor...\n";
         
         $os = PHP_OS_FAMILY;
-        $cmd = sprintf('npm run start --prefix %s -- %s --mode=%s', escapeshellarg($dbStudioPath), escapeshellarg($projectRoot), $mode);
-        
+        $electronDist = $dbStudioPath . '/node_modules/electron/dist/electron';
+        $electronBin  = $dbStudioPath . '/node_modules/.bin/electron';
+
         if ($os === 'Windows') {
+            $cmd = sprintf('npm run start --prefix %s -- --project=%s --mode=%s', escapeshellarg($dbStudioPath), escapeshellarg($projectRoot), escapeshellarg($mode));
             pclose(popen("start \"ArtiFrame DB Studio\" cmd /c \"{$cmd}\"", "r"));
         } else {
-            exec("{$cmd} > /dev/null 2>&1 &");
+            if (file_exists($electronDist)) {
+                $cmd = sprintf('%s --no-sandbox %s --project=%s --mode=%s', escapeshellarg($electronDist), escapeshellarg($dbStudioPath), escapeshellarg($projectRoot), escapeshellarg($mode));
+            } elseif (file_exists($electronBin)) {
+                $cmd = sprintf('%s --no-sandbox %s --project=%s --mode=%s', escapeshellarg($electronBin), escapeshellarg($dbStudioPath), escapeshellarg($projectRoot), escapeshellarg($mode));
+            } else {
+                $cmd = sprintf('npm run start --prefix %s -- --project=%s --mode=%s', escapeshellarg($dbStudioPath), escapeshellarg($projectRoot), escapeshellarg($mode));
+            }
+            $launcher = file_exists('/usr/bin/setsid') ? 'setsid' : 'nohup';
+            exec("{$launcher} {$cmd} > /dev/null 2>&1 &");
         }
         
         echo "✅ DB Studio arka planda acildi.\n";

@@ -211,7 +211,7 @@
             scroll.scrollTop = scroll.scrollHeight;
         }
 
-        function updateUI() {
+        function updateUI(errorMsg) {
             document.getElementById('val-local').innerText = `http://localhost:${currentPort}`;
             const netUrl = `http://${networkIp}:${currentPort}`;
             document.getElementById('val-network').innerText = netUrl;
@@ -225,7 +225,7 @@
             } else {
                 document.getElementById('status-indicator').className = 'status-pill stopped';
                 document.getElementById('status-icon').innerText = '🔴';
-                document.getElementById('status-text').innerHTML = 'SERVER STOPPED';
+                document.getElementById('status-text').innerHTML = errorMsg ? `SERVER ERROR &mdash; ${errorMsg}` : 'SERVER STOPPED';
                 document.getElementById('btn-stop').style.display = 'none';
                 document.getElementById('btn-start').style.display = 'block';
             }
@@ -240,7 +240,7 @@
             currentPort = data.port;
             networkIp = data.ip;
             document.getElementById('port-input').value = currentPort;
-            updateUI();
+            updateUI(data.error);
         });
 
         ipcRenderer.on('new-log', (e, log) => {
@@ -264,18 +264,20 @@
             ipcRenderer.invoke('open-external', url);
         }
         
-        // JSON 404 Guard Toggle Logic (creates a temp file that router.php reads)
+        // JSON 404 Guard Toggle Logic (uses os.tmpdir to avoid permission issues in global install)
+        const guardTempFile = path.join(os.tmpdir(), 'artiframe-json-404-guard');
         guardToggle.addEventListener('change', (e) => {
-            const tempFile = path.join(__dirname, '.json-404-guard');
-            if(e.target.checked) {
-                fs.writeFileSync(tempFile, '1');
-            } else {
-                if(fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
-            }
+            try {
+                if(e.target.checked) {
+                    fs.writeFileSync(guardTempFile, '1');
+                } else {
+                    if(fs.existsSync(guardTempFile)) fs.unlinkSync(guardTempFile);
+                }
+            } catch(e) {}
         });
         
         // Initial state
-        if(fs.existsSync(path.join(__dirname, '.json-404-guard'))) {
+        if(fs.existsSync(guardTempFile)) {
             guardToggle.checked = true;
         }
     </script>

@@ -75,7 +75,10 @@
     
         .ctx-item { padding: 10px 15px; cursor: pointer; color: #d4d4d4; font-size: 13px; transition: 0.1s; }
         .ctx-item:hover { background: #007acc; color: white; }
-    </style>
+    
+        .leader-line { z-index: 1 !important; pointer-events: none; }
+        .table-card { z-index: 10 !important; }
+</style>
 
 </head>
 <body>
@@ -1119,6 +1122,7 @@
         function buildERPane(pane, json) {
             pane.innerHTML = `
                 <div id="board-container"><div id="transform-container"></div></div>
+                <button class="btn" style="position:absolute; top:15px; right:330px; z-index:100; background:#9b59b6; color:#fff; font-weight:bold;" onclick="autoLayoutDiagram()">✨ Dizilimi Yenile</button>
                 <button class="btn" style="position:absolute; top:15px; right:165px; z-index:100; background:#f39c12; color:#111; font-weight:bold;" onclick="saveLiveLayout()">💾 Dizilimi Kaydet</button>
                 <button class="btn" style="position:absolute; top:15px; right:15px; z-index:100;" onclick="openTab('sql-console', 'SQL Konsolu', 'sql')">📝 Özel SQL Çalıştır</button>`;
             const board = pane.querySelector('#board-container'); const transform = pane.querySelector('#transform-container');
@@ -1195,8 +1199,41 @@
             setTimeout(() => {
                 (json.relationships || []).forEach(r => {
                     const s = document.getElementById(`col-${r.fromTable}-${r.fromCol}`); const e = document.getElementById(`col-${r.toTable}-${r.toCol}`);
-                    if(s && e) lines.push(new LeaderLine(s, e, { color: '#007acc', size: 2, path: 'fluid', startSocket: 'right', endSocket: 'left' }));
+                    if(s && e) {
+                        const ll = new LeaderLine(s, e, { 
+                            color: 'rgba(0,122,204, 0.2)', 
+                            size: 3, 
+                            path: 'grid', 
+                            startSocket: 'right', 
+                            endSocket: 'left' 
+                        });
+                        ll.fromTable = r.fromTable;
+                        ll.toTable = r.toTable;
+                        lines.push(ll);
+                    }
                 });
+                
+                document.querySelectorAll('.table-card').forEach(card => {
+                    card.addEventListener('mouseenter', () => {
+                        const tName = card.dataset.tableName;
+                        lines.forEach(l => {
+                            if(l.fromTable === tName || l.toTable === tName) {
+                                l.setOptions({ color: '#f39c12', size: 4, dropShadow: true });
+                                const svg = document.querySelector('.leader-line'); // leader line wrapper
+                                // basic attempt to bring forward, though LL handles it internally somewhat
+                            }
+                        });
+                    });
+                    card.addEventListener('mouseleave', () => {
+                        const tName = card.dataset.tableName;
+                        lines.forEach(l => {
+                            if(l.fromTable === tName || l.toTable === tName) {
+                                l.setOptions({ color: 'rgba(0,122,204, 0.2)', size: 3, dropShadow: false });
+                            }
+                        });
+                    });
+                });
+
                 if(activeTabId !== 'er-diagram') lines.forEach(l => l.hide('none'));
             }, 100);
         }
@@ -1669,7 +1706,45 @@ function createIndexRow(tableName, name, col, isUnique, isNew) {
         
         
 
-        async function saveLiveLayout() {
+        
+        function autoLayoutDiagram() {
+            if(!globalDbData || !globalDbData.tables) return;
+            
+            let degree = {};
+            globalDbData.tables.forEach(t => degree[t.name] = 0);
+            (globalDbData.relationships || []).forEach(r => {
+                if(degree[r.fromTable] !== undefined) degree[r.fromTable]++;
+                if(degree[r.toTable] !== undefined) degree[r.toTable]++;
+            });
+            
+            let sorted = globalDbData.tables.map(t => t.name).sort((a,b) => degree[b] - degree[a]);
+            
+            // STRICT 2-COLUMN LAYOUT (The "Highway" pattern)
+            // Column 1: X = 100. Column 2: X = 1200.
+            // This leaves a massive 800px empty highway in the middle for orthogonal lines to route through!
+            let col1Y = 100;
+            let col2Y = 100;
+            
+            sorted.forEach((tName, i) => {
+                let card = document.querySelector(`.table-card[data-table-name='${tName}']`);
+                if(!card) return;
+                
+                // Alternate between left and right columns
+                if(i % 2 === 0) {
+                    card.style.left = '100px';
+                    card.style.top = col1Y + 'px';
+                    col1Y += 350;
+                } else {
+                    card.style.left = '1200px';
+                    card.style.top = col2Y + 'px';
+                    col2Y += 350;
+                }
+            });
+            
+            lines.forEach(l => l.position());
+            saveLiveLayout();
+        }
+function saveLiveLayout() {
             if (currentAppMode !== 'live') {
                 showStatus("Önizleme modunda dizilim 'Dışa Aktar' işlemi sırasında otomatik kaydedilir.", false);
                 return;

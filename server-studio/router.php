@@ -90,7 +90,7 @@ $output = ob_get_clean();
 $statusCode = http_response_code() ?: 200;
 
 // Apply JSON 404 Guard if needed
-$isJson404GuardActive = file_exists(__DIR__ . '/.json-404-guard');
+$isJson404GuardActive = file_exists(sys_get_temp_dir() . '/artiframe-json-404-guard') || file_exists(__DIR__ . '/.json-404-guard');
 if ($statusCode === 404 && $isJson404GuardActive) {
     header('Content-Type: application/json');
     $output = json_encode(['error' => 'Not Found', 'message' => 'JSON 404 Guard is active.', 'code' => 404]);

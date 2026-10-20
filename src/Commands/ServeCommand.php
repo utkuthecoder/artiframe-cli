@@ -24,21 +24,38 @@ class ServeCommand
         }
 
         $port = '9002';
-        if (isset($args[0]) && is_numeric($args[0])) {
-            $port = $args[0];
+        foreach ($args as $i => $arg) {
+            if (is_numeric($arg)) {
+                $port = $arg;
+            } elseif (strpos($arg, '--port=') === 0) {
+                $p = substr($arg, 7);
+                if (is_numeric($p)) $port = $p;
+            } elseif ($arg === '-p' && isset($args[$i + 1]) && is_numeric($args[$i + 1])) {
+                $port = $args[$i + 1];
+            }
         }
 
-        echo "\n  🚀  ArtiFrame Server Studio başlatılıyor...\n";
+        echo "\n  🚀  ArtiFrame Server Studio başlatılıyor (Port: {$port})...\n";
         
         $serverStudioPath = dirname(__DIR__, 2) . '/server-studio';
         $os = PHP_OS_FAMILY;
         
-        $cmd = sprintf('npm run start --prefix %s -- %s %s', escapeshellarg($serverStudioPath), escapeshellarg($projectRoot), escapeshellarg($port));
+        $electronDist = $serverStudioPath . '/node_modules/electron/dist/electron';
+        $electronBin  = $serverStudioPath . '/node_modules/.bin/electron';
         
         if ($os === 'Windows') {
+            $cmd = sprintf('npm run start --prefix %s -- --project=%s --port=%s', escapeshellarg($serverStudioPath), escapeshellarg($projectRoot), escapeshellarg($port));
             pclose(popen("start \"ArtiFrame Server Studio\" cmd /c \"{$cmd}\"", "r"));
         } else {
-            exec("{$cmd} > /dev/null 2>&1 &");
+            if (file_exists($electronDist)) {
+                $cmd = sprintf('%s --no-sandbox %s --project=%s --port=%s', escapeshellarg($electronDist), escapeshellarg($serverStudioPath), escapeshellarg($projectRoot), escapeshellarg($port));
+            } elseif (file_exists($electronBin)) {
+                $cmd = sprintf('%s --no-sandbox %s --project=%s --port=%s', escapeshellarg($electronBin), escapeshellarg($serverStudioPath), escapeshellarg($projectRoot), escapeshellarg($port));
+            } else {
+                $cmd = sprintf('npm run start --prefix %s -- --project=%s --port=%s', escapeshellarg($serverStudioPath), escapeshellarg($projectRoot), escapeshellarg($port));
+            }
+            $launcher = file_exists('/usr/bin/setsid') ? 'setsid' : 'nohup';
+            exec("{$launcher} {$cmd} > /dev/null 2>&1 &");
         }
         
         echo "  ✅ Server Studio arka planda açıldı. Gelişmiş arayüzü kontrol edin.\n\n";

@@ -17,10 +17,27 @@ if (process.platform !== 'win32') {
     } catch (e) {}
 }
 
+function getUserHome() {
+    if (process.platform === 'linux' || process.platform === 'darwin') {
+        const sudoUser = process.env.SUDO_USER;
+        if (sudoUser && sudoUser !== 'root') {
+            const userHome = process.platform === 'darwin' 
+                ? path.join('/Users', sudoUser) 
+                : path.join('/home', sudoUser);
+            if (fs.existsSync(userHome)) {
+                return userHome;
+            }
+        }
+    }
+    return os.homedir();
+}
+
+const userHome = getUserHome();
+
 // 2. Create Default Workspace
 const defaultWorkspace = process.platform === 'win32' 
     ? 'C:\\ArtiFrame' 
-    : path.join(os.homedir(), 'ArtiFrame');
+    : path.join(userHome, 'ArtiFrame');
 
 if (!fs.existsSync(defaultWorkspace)) {
     try {
@@ -28,8 +45,18 @@ if (!fs.existsSync(defaultWorkspace)) {
         
         // Put a nice greeting file
         const greeting = `ArtiFrame Workspace\n===================\nWelcome to the ArtiFrame ecosystem!\n\nAll your DevOps Studio projects will be created and managed here.\nTo start the studio, simply run:\n\n> artiframe devops\n`;
-        fs.writeFileSync(path.join(defaultWorkspace, 'README.txt'), greeting);
+        const readmePath = path.join(defaultWorkspace, 'README.txt');
+        fs.writeFileSync(readmePath, greeting);
         
+        if (process.env.SUDO_UID && process.env.SUDO_GID) {
+            const uid = parseInt(process.env.SUDO_UID);
+            const gid = parseInt(process.env.SUDO_GID);
+            try {
+                fs.chownSync(defaultWorkspace, uid, gid);
+                fs.chownSync(readmePath, uid, gid);
+            } catch (e) {}
+        }
+
         console.log('\n\x1b[32m%s\x1b[0m', '✅ ArtiFrame workspace created at: ' + defaultWorkspace);
         console.log('\x1b[36m%s\x1b[0m', '   Run `artiframe devops` to launch the studio!\n');
     } catch (e) {
@@ -49,7 +76,7 @@ const { execSync } = require('child_process');
     if (fs.existsSync(studioPath)) {
         console.log('\x1b[36m%s\x1b[0m', `📦 Installing dependencies for ${studio}...`);
         try {
-            execSync('npm install --production', { cwd: studioPath, stdio: 'ignore' });
+            execSync('npm install', { cwd: studioPath, stdio: 'ignore' });
         } catch (e) {
             console.log('\x1b[31m%s\x1b[0m', `❌ Failed to install dependencies for ${studio}`);
         }
@@ -59,7 +86,10 @@ const { execSync } = require('child_process');
 // 4. Create Desktop Shortcuts for GUI
 try {
     if (process.platform === 'linux') {
-        const appDir = path.join(os.homedir(), '.local', 'share', 'applications');
+        const appDir = path.join(userHome, '.local', 'share', 'applications');
+        if (!fs.existsSync(appDir)) {
+            try { fs.mkdirSync(appDir, { recursive: true }); } catch (e) {}
+        }
         if (fs.existsSync(appDir)) {
             const desktopFile = path.join(appDir, 'artiframe-devops.desktop');
             const content = `[Desktop Entry]
@@ -73,6 +103,11 @@ Categories=Development;
 `;
             fs.writeFileSync(desktopFile, content);
             fs.chmodSync(desktopFile, 0o755);
+            if (process.env.SUDO_UID && process.env.SUDO_GID) {
+                try {
+                    fs.chownSync(desktopFile, parseInt(process.env.SUDO_UID), parseInt(process.env.SUDO_GID));
+                } catch (e) {}
+            }
             console.log('\x1b[36m%s\x1b[0m', '✅ Application menu shortcut created (Linux).');
         }
     } else if (process.platform === 'win32') {

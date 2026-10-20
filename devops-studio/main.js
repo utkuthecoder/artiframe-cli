@@ -2,12 +2,38 @@ const { app, BrowserWindow, ipcMain, clipboard, dialog } = require('electron');
 const path = require('path');
 
 let mainWindow;
-const args = process.argv.slice(2);
-let defaultTab = args[0] || 'launcher';
+let defaultTab = 'launcher';
+let projectCwd = '';
+
+process.argv.forEach(arg => {
+    if (arg.startsWith('--tab=')) {
+        defaultTab = arg.split('=')[1];
+    } else if (arg.startsWith('--cwd=')) {
+        projectCwd = arg.split('=')[1];
+    }
+});
+
+const cleanArgs = process.argv.filter(arg => {
+    if (!arg || arg.startsWith('--')) return false;
+    if (arg === '.' || arg === '..') return false;
+    if (arg.includes('electron')) return false;
+    try {
+        if (path.resolve(arg) === path.resolve(__dirname)) return false;
+    } catch (e) {}
+    return true;
+});
+
+if (cleanArgs.length > 0 && defaultTab === 'launcher') {
+    defaultTab = cleanArgs[0];
+}
+if (cleanArgs.length > 1 && !projectCwd) {
+    projectCwd = cleanArgs[1];
+}
+if (!projectCwd) {
+    projectCwd = process.cwd();
+}
 const fs = require('fs');
 const os = require('os');
-
-let projectCwd = args[1] || process.cwd();
 
 const defaultWorkspace = process.platform === 'win32' 
     ? 'C:\\ArtiFrame' 
@@ -41,7 +67,7 @@ function createWindow() {
         title: 'ArtiFrame DevOps Studio'
     });
 
-    mainWindow.loadFile('index.html'); mainWindow.webContents.openDevTools();
+    mainWindow.loadFile(path.join(__dirname, 'index.html'));
     
     mainWindow.webContents.on('did-finish-load', () => {
         mainWindow.webContents.send('init-data', { tab: defaultTab, cwd: projectCwd });

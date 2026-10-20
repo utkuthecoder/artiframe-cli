@@ -184,10 +184,16 @@ class NewProjectCommand
         } else {
             // Linux: Yaygın terminal emülatörlerini dene
             $terminals = [
-                'gnome-terminal' => 'gnome-terminal --working-directory=' . $escapedDir . ' -- bash -c "artiframe; exec bash"',
-                'konsole'        => 'konsole --workdir ' . $escapedDir . ' -e bash -c "artiframe; exec bash"',
-                'xfce4-terminal' => 'xfce4-terminal --working-directory=' . $escapedDir . ' -e "bash -c \'artiframe; exec bash\'"',
-                'xterm'          => 'xterm -e "cd ' . $escapedDir . ' && artiframe && bash"',
+                'gnome-terminal'      => 'gnome-terminal --working-directory=' . $escapedDir . ' -- bash -ic "artiframe; exec bash"',
+                'kgx'                 => 'kgx --working-directory=' . $escapedDir . ' -e "bash -ic \'artiframe; exec bash\'"',
+                'ptyxis'              => 'ptyxis --working-directory=' . $escapedDir . ' -- bash -ic "artiframe; exec bash"',
+                'konsole'             => 'konsole --workdir ' . $escapedDir . ' -e bash -ic "artiframe; exec bash"',
+                'xfce4-terminal'      => 'xfce4-terminal --working-directory=' . $escapedDir . ' -e "bash -ic \'artiframe; exec bash\'"',
+                'tilix'               => 'tilix -w ' . $escapedDir . ' -e "bash -ic \'artiframe; exec bash\'"',
+                'alacritty'           => 'alacritty --working-directory ' . $escapedDir . ' -e bash -ic "artiframe; exec bash"',
+                'kitty'               => 'kitty --directory ' . $escapedDir . ' bash -ic "artiframe; exec bash"',
+                'x-terminal-emulator' => 'x-terminal-emulator -e "bash -ic \'cd ' . $escapedDir . ' && artiframe; exec bash\'"',
+                'xterm'               => 'xterm -e "bash -ic \'cd ' . $escapedDir . ' && artiframe; exec bash\'"',
             ];
 
             $launched = false;

@@ -16,3 +16,8 @@ Thumbs.db
 *.log
 *.tmp
 public/
+*.py
+db-studio/index_new.html
+db-studio/script.js
+.json-404-guard
+.*-guard

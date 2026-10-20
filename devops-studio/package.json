@@ -4,9 +4,9 @@
   "description": "ArtiFrame DevOps Studio",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron --no-sandbox ."
   },
-  "devDependencies": {
+  "dependencies": {
     "electron": "^28.2.0"
   }
 }

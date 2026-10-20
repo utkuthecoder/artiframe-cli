@@ -22,6 +22,10 @@ Thumbs.db
 *.log
 tmp/
 temp/
+.*-guard
 
 # ArtiFrame Dev specific exclusions (if any)
 export_*.sql
+*.py
+*_new.html
+db-studio/script.js
